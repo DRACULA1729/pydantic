@@ -181,6 +181,38 @@ def test_enum_missing():
     assert v.validate_json('3') is MyEnum.b
 
 
+def test_enum_missing_receives_value_from_json():
+    """Regression test for https://github.com/pydantic/pydantic/issues/12960
+
+    `_missing_` must receive the actual input value when validating from JSON,
+    just as it does when validating from Python. Previously the JSON path
+    passed `None` because the input had not been converted to a Python object.
+    """
+    received = []
+
+    class MyEnum(Enum):
+        a = 'A'
+        b = 'B'
+        fallback = 'FALLBACK'
+
+        @classmethod
+        def _missing_(cls, value):
+            received.append(value)
+            return cls.fallback
+
+    v = SchemaValidator(core_schema.enum_schema(MyEnum, list(MyEnum.__members__.values()), missing=MyEnum._missing_))
+
+    received.clear()
+    assert v.validate_python('A') is MyEnum.a
+    assert v.validate_python('C') is MyEnum.fallback
+    assert received == ['C']
+
+    received.clear()
+    assert v.validate_json('"A"') is MyEnum.a
+    assert v.validate_json('"C"') is MyEnum.fallback
+    assert received == ['C']
+
+
 def test_enum_missing_none():
     class MyEnum(Enum):
         a = 1

@@ -122,10 +122,13 @@ impl<T: EnumValidateValue> Validator for EnumValidator<T> {
 
         if let Some(v) = T::validate_value(py, input, &self.lookup, strict)? {
             return Ok(v);
-        } else if let Ok(res) = class.as_unbound().call1(py, (input.as_python(),)) {
+        }
+
+        let input_value = input.to_object(py)?;
+        if let Ok(res) = class.as_unbound().call1(py, (input_value.clone(),)) {
             return Ok(res);
         } else if let Some(ref missing) = self.missing {
-            let enum_value = missing.bind(py).call1((input.to_object(py)?,)).map_err(|_| {
+            let enum_value = missing.bind(py).call1((input_value,)).map_err(|_| {
                 ValError::new(
                     ErrorType::Enum {
                         expected: self.expected_repr.clone(),
